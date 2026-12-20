@@ -224,5 +224,6 @@ describe('buildSpendLimitSegment', () => {
     expect(buildSpendLimitSegment({}, WITH_ALL)).toBe('');
     expect(buildSpendLimitSegment({ rate_limits: { spend_limit: null } }, WITH_ALL)).toBe('');
     expect(buildSpendLimitSegment(spendInput({ used_percentage: 'x', resets_at: EPOCH_7D }), WITH_ALL)).toBe('');
+    expect(buildSpendLimitSegment(spendInput({ used_percentage: -5, resets_at: EPOCH_7D }), WITH_ALL)).toBe('');
   });
 });

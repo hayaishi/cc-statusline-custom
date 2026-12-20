@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { asNonEmptyString, asFiniteNumber, asBoolean, asRecord, asDisplayText } from './guards.js';
+import { asNonEmptyString, asFiniteNumber, asBoolean, asRecord, asDisplayText, asNonNegativeInteger } from './guards.js';
 
 describe('asNonEmptyString', () => {
   it('should return trimmed string when value is a non-empty string', () => {
@@ -76,5 +76,18 @@ describe('asDisplayText', () => {
 
   it('should return undefined when value is not a string', () => {
     expect(asDisplayText(42)).toBeUndefined();
+  });
+});
+
+describe('asNonNegativeInteger', () => {
+  it('should return value when it is a non-negative integer', () => {
+    expect(asNonNegativeInteger(0)).toBe(0);
+    expect(asNonNegativeInteger(156)).toBe(156);
+  });
+
+  it('should return undefined when value is negative, fractional, or not a number', () => {
+    expect(asNonNegativeInteger(-3)).toBeUndefined();
+    expect(asNonNegativeInteger(1.5)).toBeUndefined();
+    expect(asNonNegativeInteger('2')).toBeUndefined();
   });
 });

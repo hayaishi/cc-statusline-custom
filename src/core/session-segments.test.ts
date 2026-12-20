@@ -241,3 +241,10 @@ describe('buildModelWithEffortSegment', () => {
     expect(buildModelWithEffortSegment({ effort: { level: 'high' } }, EMOJI)).toBe('');
   });
 });
+
+describe('buildLinesSegment numeric validation', () => {
+  it('should treat a negative or fractional counter as absent when stdin is malformed', () => {
+    expect(stripAnsi(buildLinesSegment({ cost: { total_lines_added: 4, total_lines_removed: -3 } }, EMOJI))).toBe('✏️ +4 -0');
+    expect(buildLinesSegment({ cost: { total_lines_added: -1, total_lines_removed: 1.5 } }, EMOJI)).toBe('');
+  });
+});

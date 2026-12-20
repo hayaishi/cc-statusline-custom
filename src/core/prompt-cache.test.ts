@@ -61,3 +61,19 @@ describe('buildPromptCacheSegment expiry', () => {
     expect(stripAnsi(buildPromptCacheSegment(input, EMOJI))).toBe('♻️ 90% warm');
   });
 });
+
+describe('buildPromptCacheSegment numeric validation', () => {
+  it('should render miss count alone when misses is the only metric', () => {
+    expect(stripAnsi(buildPromptCacheSegment({ prompt_cache: { misses: 2 } }, EMOJI))).toBe('♻️ 2 misses');
+  });
+
+  it('should ignore hit ratio when it is outside 0 to 1', () => {
+    expect(stripAnsi(buildPromptCacheSegment({ prompt_cache: { warm: true, hit_ratio: 1.5 } }, EMOJI))).toBe('♻️ warm');
+    expect(buildPromptCacheSegment({ prompt_cache: { hit_ratio: -0.1 } }, EMOJI)).toBe('');
+  });
+
+  it('should ignore misses when it is fractional or negative', () => {
+    expect(stripAnsi(buildPromptCacheSegment({ prompt_cache: { warm: true, misses: 1.5 } }, EMOJI))).toBe('♻️ warm');
+    expect(buildPromptCacheSegment({ prompt_cache: { misses: -2 } }, EMOJI)).toBe('');
+  });
+});

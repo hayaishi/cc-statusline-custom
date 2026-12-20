@@ -55,3 +55,11 @@ export function asDisplayText(value: unknown): string | undefined {
     .replace(CONTROL_CHAR_PATTERN, '');
   return asNonEmptyString(stripped);
 }
+
+/**
+ * Returns the number, or undefined when the value is not a non-negative integer.
+ */
+export function asNonNegativeInteger(value: unknown): number | undefined {
+  const num = asFiniteNumber(value);
+  return num !== undefined && Number.isInteger(num) && num >= 0 ? num : undefined;
+}

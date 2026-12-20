@@ -11,7 +11,7 @@ import pc from 'picocolors';
 import type { ClaudeCodeInput } from '../types/claude-code.js';
 import { formatLabeledSegment, formatModelWithEffortSegment, type RenderOptions } from './formatter.js';
 import { extractModelDisplayName } from './parser.js';
-import { asBoolean, asDisplayText, asFiniteNumber, asRecord } from '../utils/guards.js';
+import { asBoolean, asDisplayText, asFiniteNumber, asNonNegativeInteger, asRecord } from '../utils/guards.js';
 import { formatDuration } from '../utils/format.js';
 
 const SESSION_ID_DISPLAY_LENGTH = 8;
@@ -109,8 +109,9 @@ export function buildApiDurationSegment(input: ClaudeCodeInput, options: RenderO
 }
 
 export function buildLinesSegment(input: ClaudeCodeInput, options: RenderOptions): string {
-  const added = costNumber(input, 'total_lines_added');
-  const removed = costNumber(input, 'total_lines_removed');
+  const cost = asRecord(input.cost);
+  const added = asNonNegativeInteger(cost?.total_lines_added);
+  const removed = asNonNegativeInteger(cost?.total_lines_removed);
   if (added === undefined && removed === undefined) return '';
   const value = `${pc.green(`+${String(added ?? 0)}`)} ${pc.red(`-${String(removed ?? 0)}`)}`;
   return formatLabeledSegment('✏️', 'lines', value, options);

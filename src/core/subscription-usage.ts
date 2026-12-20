@@ -121,11 +121,11 @@ export function buildSpendLimitSegment(
 ): string {
   const spend = asRecord(asRecord(input.rate_limits)?.spend_limit);
   const usedPct = asFiniteNumber(spend?.used_percentage);
-  if (spend === undefined || usedPct === undefined) {
+  if (spend === undefined || usedPct === undefined || usedPct < 0) {
     return '';
   }
 
-  const percent = Math.round(Math.max(0, usedPct));
+  const percent = Math.round(usedPct);
   const parts = [`${String(percent)}%`];
 
   if (options.showBars) {
