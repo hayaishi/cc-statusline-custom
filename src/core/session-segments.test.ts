@@ -195,8 +195,8 @@ describe('buildLinesSegment', () => {
 
 describe('buildExceeds200kSegment', () => {
   it('should render warning when total tokens exceed 200k', () => {
-    expect(buildExceeds200kSegment({ exceeds_200k_tokens: true }, EMOJI)).toBe('⚠️ >200k');
-    expect(buildExceeds200kSegment({ exceeds_200k_tokens: true }, PLAIN)).toBe('>200k');
+    expect(stripAnsi(buildExceeds200kSegment({ exceeds_200k_tokens: true }, EMOJI))).toBe('⚠️ >200k');
+    expect(stripAnsi(buildExceeds200kSegment({ exceeds_200k_tokens: true }, PLAIN))).toBe('>200k');
   });
 
   it('should return empty string when not exceeded or absent', () => {
