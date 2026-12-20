@@ -192,6 +192,18 @@ export interface RateLimitWindowData {
 const MAX_RESETS_AT_EPOCH_SEC = 4_102_444_800;
 
 /**
+ * Checks that a reset timestamp is plausible unix epoch seconds.
+ */
+export function isValidResetsAtEpochSec(value: unknown): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value > 0 &&
+    value <= MAX_RESETS_AT_EPOCH_SEC
+  );
+}
+
+/**
  * Extracts and validates a single rate-limit window from the input.
  *
  * @param input - Parsed input
@@ -220,12 +232,7 @@ export function extractRateLimitWindow(
 
   const percent = Math.round(Math.max(0, Math.min(100, used_percentage)));
 
-  if (
-    typeof resets_at !== 'number' ||
-    !Number.isFinite(resets_at) ||
-    resets_at <= 0 ||
-    resets_at > MAX_RESETS_AT_EPOCH_SEC
-  ) {
+  if (!isValidResetsAtEpochSec(resets_at)) {
     return null;
   }
 

@@ -1,6 +1,7 @@
-import { formatProgressBar } from '../utils/format.js';
+import { formatCurrency, formatProgressBar } from '../utils/format.js';
 import { formatResetTime, normalizeSubscriptionResetTime } from '../utils/time.js';
-import { extractRateLimitWindow } from './parser.js';
+import { extractRateLimitWindow, isValidResetsAtEpochSec } from './parser.js';
+import { asFiniteNumber, asRecord } from '../utils/guards.js';
 import type { RenderOptions } from './formatter.js';
 import type { ClaudeCodeInput } from '../types/claude-code.js';
 
@@ -106,4 +107,46 @@ export function buildSubscriptionUsageAllSegment(
   }
 
   return '';
+}
+
+export const EMOJI_SPEND = '💳';
+
+/**
+ * Renders the gateway spend limit: "💳 63% [█████░░░] $314.12/$500.00 (~10am, Mar 1)".
+ * The percentage may exceed 100; only the bar is clamped.
+ */
+export function buildSpendLimitSegment(
+  input: ClaudeCodeInput,
+  options: RenderOptions
+): string {
+  const spend = asRecord(asRecord(input.rate_limits)?.spend_limit);
+  const usedPct = asFiniteNumber(spend?.used_percentage);
+  if (spend === undefined || usedPct === undefined || usedPct < 0) {
+    return '';
+  }
+
+  const percent = Math.round(usedPct);
+  const parts = [`${String(percent)}%`];
+
+  if (options.showBars) {
+    parts.push(formatProgressBar(percent, NORMAL_SUB_BAR_WIDTH));
+  }
+
+  const usedUsd = formatCurrency(asFiniteNumber(spend.used_usd) ?? Number.NaN);
+  const limitUsd = formatCurrency(asFiniteNumber(spend.limit_usd) ?? Number.NaN);
+  if (usedUsd !== '' && limitUsd !== '') {
+    parts.push(`${usedUsd}/${limitUsd}`);
+  }
+
+  if (isValidResetsAtEpochSec(spend.resets_at)) {
+    // A daily limit resets within a day, so the time alone is unambiguous.
+    const windowType = spend.period === 'daily' ? 'five_hours' : 'seven_days';
+    const data = epochSecToWindowData(spend.resets_at, percent, windowType);
+    if (data !== null) {
+      parts.push(`(${data.reset})`);
+    }
+  }
+
+  const prefix = options.showEmojis ? `${EMOJI_SPEND} ` : 'spend: ';
+  return `${prefix}${parts.join(' ')}`;
 }

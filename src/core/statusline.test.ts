@@ -1149,3 +1149,66 @@ describe('br segment - multi-line output', () => {
     expect(segments).toEqual(['model', 'br', 'cost_session']);
   });
 });
+
+describe('stdin field segments', () => {
+  const STDIN_SEGMENT_IDS = [
+    'effort', 'model_with_effort', 'thinking', 'fast_mode', 'output_style', 'vim',
+    'agent', 'session_name', 'session_id', 'version', 'model_id', 'duration',
+    'api_duration', 'lines', 'cwd', 'project', 'repo', 'worktree', 'pr',
+    'spend_limit', 'prompt_cache', 'exceeds_200k',
+  ] as const;
+
+  const FULL_INPUT: ClaudeCodeInput = {
+    model: { id: 'claude-opus-5-5', display_name: 'Opus' },
+    effort: { level: 'high' },
+    thinking: { enabled: true },
+    fast_mode: true,
+    output_style: { name: 'default' },
+    vim: { mode: 'NORMAL' },
+    agent: { name: 'reviewer' },
+    session_name: 'my-session',
+    session_id: 'abcdef1234567890',
+    version: '2.1.90',
+    cost: { total_duration_ms: 60_000, total_api_duration_ms: 60_000, total_lines_added: 1, total_lines_removed: 2 },
+    workspace: { current_dir: '/a/b', project_dir: '/a/p', repo: { owner: 'o', name: 'r' } },
+    worktree: { name: 'wt' },
+    pr: { number: 9 },
+    rate_limits: { spend_limit: { used_percentage: 10, resets_at: 1_766_516_400 } },
+    prompt_cache: { warm: true, hit_ratio: 0.5 },
+    exceeds_200k_tokens: true,
+  };
+
+  it('should normalize every stdin segment id to itself when given its canonical name', () => {
+    for (const id of STDIN_SEGMENT_IDS) {
+      expect(normalizeSegmentId(id)).toBe(id);
+    }
+  });
+
+  it('should render a non-empty segment for every stdin segment when all fields are present', () => {
+    for (const id of STDIN_SEGMENT_IDS) {
+      const output = generateStatusline(FULL_INPUT, '/nonexistent', [id]);
+      expect(output, id).not.toBe(FALLBACK_OUTPUT);
+    }
+  });
+
+  it('should render model with effort level when model_with_effort is requested', () => {
+    expect(generateStatusline(FULL_INPUT, '/nonexistent', ['model_with_effort'])).toBe('🤖 Opus (high)');
+  });
+
+  it('should render model without effort when effort is absent', () => {
+    const input: ClaudeCodeInput = { model: { display_name: 'Opus' } };
+    expect(generateStatusline(input, '/nonexistent', ['model_with_effort'])).toBe('🤖 Opus');
+  });
+
+  it('should return fallback output when only absent stdin segments are requested', () => {
+    expect(generateStatusline({}, '/nonexistent', ['effort', 'pr', 'spend_limit'])).toBe(FALLBACK_OUTPUT);
+  });
+
+  it('should keep the default segment order unchanged when stdin segments are added', () => {
+    expect(DEFAULT_SEGMENT_ORDER).toEqual(['model', 'cost_session', 'subscription_usage', 'context']);
+  });
+
+  it('should not require cache targets when stdin segments are requested', () => {
+    expect(getCacheTargetsForSegments([...STDIN_SEGMENT_IDS])).toEqual([]);
+  });
+});

@@ -8,6 +8,8 @@ import {
   formatModelSegment,
   formatCostSegment,
   formatContextSegment,
+  formatLabeledSegment,
+  formatModelWithEffortSegment,
   DEFAULT_RENDER_OPTIONS,
 } from './formatter.js';
 import { stripAnsi } from '../utils/colors.js';
@@ -378,4 +380,36 @@ describe('RenderOptions - no-emojis behavior', () => {
     });
   });
 
+});
+
+describe('formatLabeledSegment', () => {
+  it('should prefix value with emoji when emojis are enabled', () => {
+    expect(formatLabeledSegment('💡', 'effort', 'high', { showEmojis: true, showBars: true })).toBe('💡 high');
+  });
+
+  it('should prefix value with label when emojis are disabled', () => {
+    expect(formatLabeledSegment('💡', 'effort', 'high', { showEmojis: false, showBars: true })).toBe('effort: high');
+  });
+
+  it('should return bare value when emojis are disabled and label is empty', () => {
+    expect(formatLabeledSegment('⚡', '', 'fast', { showEmojis: false, showBars: true })).toBe('fast');
+  });
+});
+
+describe('formatModelWithEffortSegment', () => {
+  it('should append effort level in parentheses when effort is present', () => {
+    expect(formatModelWithEffortSegment('Claude Opus 5.5', 'high')).toBe('🤖 Opus (high)');
+  });
+
+  it('should omit emoji when emojis are disabled', () => {
+    expect(formatModelWithEffortSegment('Opus', 'max', { showEmojis: false, showBars: true })).toBe('Opus (max)');
+  });
+
+  it('should render model only when effort is absent', () => {
+    expect(formatModelWithEffortSegment('Opus', undefined)).toBe('🤖 Opus');
+  });
+
+  it('should return empty string when model is absent even if effort is present', () => {
+    expect(formatModelWithEffortSegment(undefined, 'high')).toBe('');
+  });
 });
