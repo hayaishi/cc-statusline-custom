@@ -170,6 +170,39 @@ export function formatModelSegment(
 }
 
 /**
+ * Formats a segment as "<emoji> <value>", or "<label>: <value>" when emojis
+ * are disabled. An empty label yields the bare value in text mode.
+ */
+export function formatLabeledSegment(
+  emoji: string,
+  label: string,
+  value: string,
+  options: RenderOptions = DEFAULT_RENDER_OPTIONS
+): string {
+  if (options.showEmojis) return `${emoji} ${value}`;
+  return label === '' ? value : `${label}: ${value}`;
+}
+
+/**
+ * Formats the model segment with the session effort level appended.
+ * Output: "🤖 Opus (high)", or "🤖 Opus" when the effort level is absent.
+ *
+ * @param displayName - Model display name or ID
+ * @param effortLevel - Effort level (already validated) or undefined
+ * @param options - Render options
+ * @returns Formatted segment or empty string when the model is unknown
+ */
+export function formatModelWithEffortSegment(
+  displayName: string | undefined,
+  effortLevel: string | undefined,
+  options: RenderOptions = DEFAULT_RENDER_OPTIONS
+): string {
+  const model = formatModelSegment(displayName, options);
+  if (model === '' || effortLevel === undefined) return model;
+  return `${model} (${effortLevel})`;
+}
+
+/**
  * Cost segment input data.
  */
 export interface CostSegmentData {

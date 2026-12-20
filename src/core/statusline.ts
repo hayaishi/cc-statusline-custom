@@ -24,7 +24,33 @@ import {
 import {
   buildSubscriptionUsageSegment,
   buildSubscriptionUsageAllSegment,
+  buildSpendLimitSegment,
 } from './subscription-usage.js';
+import {
+  buildEffortSegment,
+  buildThinkingSegment,
+  buildFastModeSegment,
+  buildOutputStyleSegment,
+  buildVimSegment,
+  buildAgentSegment,
+  buildSessionNameSegment,
+  buildSessionIdSegment,
+  buildVersionSegment,
+  buildModelIdSegment,
+  buildDurationSegment,
+  buildApiDurationSegment,
+  buildLinesSegment,
+  buildExceeds200kSegment,
+  buildModelWithEffortSegment,
+} from './session-segments.js';
+import {
+  buildCwdSegment,
+  buildProjectSegment,
+  buildRepoSegment,
+  buildWorktreeSegment,
+  buildPrSegment,
+} from './workspace-segments.js';
+import { buildPromptCacheSegment } from './prompt-cache.js';
 import { readCacheSyncWithMtime, isLockFileFresh } from './cache-reader.js';
 import {
   getContextLowThreshold,
@@ -42,9 +68,50 @@ import {
 import { shouldRefreshPlugin } from './plugin-cache.js';
 
 /**
+ * Builders for segments that render a single Claude Code stdin field group.
+ * Each entry is a canonical segment ID with no aliases; adding an entry here
+ * registers the ID, its (empty) cache targets, and its builder.
+ */
+const STDIN_SEGMENT_BUILDERS = {
+  model_with_effort: buildModelWithEffortSegment,
+  model_id: buildModelIdSegment,
+  effort: buildEffortSegment,
+  thinking: buildThinkingSegment,
+  fast_mode: buildFastModeSegment,
+  output_style: buildOutputStyleSegment,
+  vim: buildVimSegment,
+  agent: buildAgentSegment,
+  session_name: buildSessionNameSegment,
+  session_id: buildSessionIdSegment,
+  version: buildVersionSegment,
+  duration: buildDurationSegment,
+  api_duration: buildApiDurationSegment,
+  lines: buildLinesSegment,
+  exceeds_200k: buildExceeds200kSegment,
+  cwd: buildCwdSegment,
+  project: buildProjectSegment,
+  repo: buildRepoSegment,
+  worktree: buildWorktreeSegment,
+  pr: buildPrSegment,
+  spend_limit: buildSpendLimitSegment,
+  prompt_cache: buildPromptCacheSegment,
+} as const satisfies Record<string, (input: ClaudeCodeInput, options: RenderOptions) => string>;
+
+type StdinSegmentId = keyof typeof STDIN_SEGMENT_BUILDERS;
+
+const STDIN_SEGMENT_IDS = Object.keys(STDIN_SEGMENT_BUILDERS) as StdinSegmentId[];
+
+/**
  * Canonical segment identifiers for built-in segments.
  */
-export type BuiltinSegmentId = 'model' | 'cost_session' | 'context' | 'subscription_usage' | 'subscription_usage_all' | 'br';
+export type BuiltinSegmentId =
+  | 'model'
+  | 'cost_session'
+  | 'context'
+  | 'subscription_usage'
+  | 'subscription_usage_all'
+  | 'br'
+  | StdinSegmentId;
 
 /**
  * Segment identifier - either a built-in segment or a plugin segment (:xxx).
@@ -135,6 +202,9 @@ const SEGMENT_ALIASES: Record<string, SegmentId> = {
   subscription_usage_all: 'subscription_usage_all',
   sub_all: 'subscription_usage_all',
   usage_all: 'subscription_usage_all',
+
+  // Stdin field segments (canonical names only)
+  ...Object.fromEntries(STDIN_SEGMENT_IDS.map(id => [id, id])),
 };
 
 /**
@@ -279,6 +349,7 @@ export function resolveRenderOptions(
 
 /**
  * Mapping from built-in segment identifiers to required cache targets.
+ * Stdin field segments read only stdin, so they never need a cache target.
  */
 const SEGMENT_CACHE_TARGETS: Record<BuiltinSegmentId, readonly string[]> = {
   model: [],
@@ -287,6 +358,9 @@ const SEGMENT_CACHE_TARGETS: Record<BuiltinSegmentId, readonly string[]> = {
   subscription_usage: [],
   subscription_usage_all: [],
   br: [],
+  ...(Object.fromEntries(
+    STDIN_SEGMENT_IDS.map((id): [StdinSegmentId, readonly string[]] => [id, []])
+  ) as Record<StdinSegmentId, readonly string[]>),
 };
 
 /**
@@ -450,6 +524,16 @@ function buildCostSegmentData(input: ClaudeCodeInput): CostSegmentData {
 type SegmentBuilder = (input: ClaudeCodeInput, cacheDir: string, options: RenderOptions) => string;
 
 /**
+ * Stdin field builders adapted to the SegmentBuilder signature, built once.
+ */
+const STDIN_SEGMENT_RENDERERS = Object.fromEntries(
+  STDIN_SEGMENT_IDS.map((id): [StdinSegmentId, SegmentBuilder] => [
+    id,
+    (input, _cacheDir, options): string => STDIN_SEGMENT_BUILDERS[id](input, options),
+  ])
+) as Record<StdinSegmentId, SegmentBuilder>;
+
+/**
  * Creates the segment builder registry for built-in segments.
  * Each builder returns an empty string if the segment should be omitted.
  */
@@ -477,6 +561,7 @@ function createSegmentBuilders(): Record<BuiltinSegmentId, SegmentBuilder> {
     subscription_usage_all: (input, _cacheDir, options): string =>
       buildSubscriptionUsageAllSegment(input, options),
     br: (): string => '',
+    ...STDIN_SEGMENT_RENDERERS,
   };
 }
 

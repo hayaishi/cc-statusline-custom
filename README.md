@@ -89,6 +89,39 @@ Resolution order: **CLI > ENV > default**.
 | `context` | `ctx` | `🧠 31,616 [█░░░░░░░] (16%)` |
 | `br` | - | *(line break — starts a new line in the statusline)* |
 
+#### Stdin field segments
+
+These segments each render one field group of Claude Code's [statusline stdin JSON](https://code.claude.com/docs/en/statusline). They have no aliases and are not in the default order. With `--no-emojis`, the emoji is replaced by the text label shown in parentheses.
+
+| Canonical ID | Source field(s) | Example output |
+| --- | --- | --- |
+| `model_with_effort` | `model.display_name`, `effort.level` | `🤖 Opus (high)` (`Opus (high)`); `🤖 Opus` when effort is absent |
+| `model_id` | `model.id` | `🤖 claude-opus-5-5` |
+| `effort` | `effort.level` | `💡 high` (`effort: high`) |
+| `thinking` | `thinking.enabled` | `💭 on` / `💭 off` (`thinking: on`) |
+| `fast_mode` | `fast_mode` | `⚡ fast` (`fast`); shown only when enabled |
+| `output_style` | `output_style.name` | `🎨 default` (`style: default`) |
+| `vim` | `vim.mode` | `⌨️ NORMAL` (`vim: NORMAL`) |
+| `agent` | `agent.name` | `🕵️ security-reviewer` (`agent: …`) |
+| `session_name` | `session_name` | `🏷️ my-session` (`session: …`) |
+| `session_id` | `session_id` (first 8 chars) | `🆔 abc12345` (`id: …`) |
+| `version` | `version` | `🔖 2.1.90` (`cc: 2.1.90`) |
+| `duration` | `cost.total_duration_ms` | `⏱️ 1h 5m` (`time: …`) |
+| `api_duration` | `cost.total_api_duration_ms` | `📡 12m` (`api: …`) |
+| `lines` | `cost.total_lines_added`, `cost.total_lines_removed` | `✏️ +156 -23` (`lines: …`) |
+| `exceeds_200k` | `exceeds_200k_tokens` | `⚠️ >200k` (`>200k`); shown only when true |
+| `cwd` | `workspace.current_dir` (falls back to `cwd`), basename | `📁 my-app` (`dir: …`) |
+| `project` | `workspace.project_dir`, basename | `🏠 my-app` (`project: …`) |
+| `repo` | `workspace.repo.owner`, `workspace.repo.name` | `📚 anthropics/claude-code` (`repo: …`) |
+| `worktree` | `worktree.name` (falls back to `workspace.git_worktree`), `worktree.branch` | `🌳 my-feature (worktree-my-feature)` (`wt: …`) |
+| `pr` | `pr.number`, `pr.kind`, `pr.review_state` | `🔀 #1234 approved` (`pr: …`); GitLab MRs use `!1234` |
+| `spend_limit` | `rate_limits.spend_limit.*` | `💳 63% [█████░░░] $314.12/$500.00 (~12am, Mar 1)` (`spend: …`) |
+| `prompt_cache` | `prompt_cache.hit_ratio`, `.warm`, `.misses` | `♻️ 91% warm, 2 misses` (`cache: …`) |
+
+Claude Code omits many of these fields outside their context (for example, `effort` on models without effort support, or `pr` when the branch has no open PR). A segment whose field is absent is silently omitted. When you use `vim`, set `"hideVimModeIndicator": true` in `statusLine` to avoid showing the mode twice.
+
+`transcript_path`, `prompt_id`, and `workspace.added_dirs` have no segment.
+
 `subscription_usage` and `subscription_usage_all` render from the `rate_limits` field in Claude Code's stdin JSON. They return an empty string when the field is absent (segment is silently omitted).
 
 Use `br` to split the statusline across multiple lines:

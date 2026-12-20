@@ -55,6 +55,18 @@ export interface ContextWindow {
 export interface WorkspaceInfo {
   readonly current_dir?: string;
   readonly project_dir?: string;
+  readonly added_dirs?: readonly string[];
+  readonly git_worktree?: string;
+  readonly repo?: RepoInfo;
+}
+
+/**
+ * Repository identity parsed from the `origin` remote.
+ */
+export interface RepoInfo {
+  readonly host?: string;
+  readonly owner?: string;
+  readonly name?: string;
 }
 
 /**
@@ -78,6 +90,79 @@ export interface RateLimitWindow {
 export interface RateLimits {
   readonly five_hour?: RateLimitWindow | null;
   readonly seven_day?: RateLimitWindow | null;
+  readonly spend_limit?: SpendLimitWindow | null;
+}
+
+/**
+ * Spend limit window reported behind a Claude apps gateway.
+ * `used_percentage` may exceed 100 once the limit is exceeded.
+ */
+export interface SpendLimitWindow extends RateLimitWindow {
+  readonly used_usd?: number;
+  readonly limit_usd?: number;
+  readonly period?: string;
+}
+
+/**
+ * Reasoning effort level for the session.
+ */
+export interface EffortInfo {
+  readonly level?: string;
+}
+
+/**
+ * Extended thinking state for the session.
+ */
+export interface ThinkingInfo {
+  readonly enabled?: boolean;
+}
+
+/**
+ * Vim mode state (present only when vim mode is enabled).
+ */
+export interface VimInfo {
+  readonly mode?: string;
+}
+
+/**
+ * Agent information (present only with --agent or agent settings).
+ */
+export interface AgentInfo {
+  readonly name?: string;
+}
+
+/**
+ * Open pull request (or GitLab merge request) for the current branch.
+ */
+export interface PrInfo {
+  readonly number?: number;
+  readonly url?: string;
+  readonly review_state?: string;
+  readonly kind?: string;
+}
+
+/**
+ * Active worktree session information.
+ */
+export interface WorktreeInfo {
+  readonly name?: string;
+  readonly path?: string;
+  readonly branch?: string;
+  readonly original_cwd?: string;
+  readonly original_branch?: string;
+}
+
+/**
+ * Prompt cache statistics for the main conversation.
+ */
+export interface PromptCacheInfo {
+  readonly warm?: boolean;
+  readonly caching_observed?: boolean;
+  readonly ttl?: string;
+  readonly expires_at?: number | null;
+  readonly requests?: number;
+  readonly misses?: number;
+  readonly hit_ratio?: number | null;
 }
 
 /**
@@ -94,6 +179,8 @@ export interface ClaudeCodeInput {
   // Event metadata
   readonly hook_event_name?: string;
   readonly session_id?: string;
+  readonly session_name?: string;
+  readonly prompt_id?: string;
   readonly transcript_path?: string;
   readonly cwd?: string;
   readonly version?: string;
@@ -119,6 +206,19 @@ export interface ClaudeCodeInput {
 
   // Rate limit data (official Claude Code statusline field)
   readonly rate_limits?: RateLimits | null;
+
+  // Session state
+  readonly exceeds_200k_tokens?: boolean;
+  readonly fast_mode?: boolean;
+  readonly effort?: EffortInfo;
+  readonly thinking?: ThinkingInfo;
+  readonly vim?: VimInfo;
+  readonly agent?: AgentInfo;
+  readonly prompt_cache?: PromptCacheInfo;
+
+  // Git context
+  readonly pr?: PrInfo;
+  readonly worktree?: WorktreeInfo;
 
   // Allow additional unknown fields for forward compatibility
   readonly [key: string]: unknown;

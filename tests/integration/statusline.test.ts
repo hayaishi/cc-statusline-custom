@@ -1407,3 +1407,57 @@ describe('CLI Integration Tests', () => {
   });
 
 });
+describe('stdin field segments integration (official full schema)', () => {
+  const FULL_FIXTURE_PATH = join(PROJECT_ROOT, 'tests/fixtures/claude-code-input-full.json');
+  const testCacheDir = join(tmpdir(), `cc-int-stdin-fields-${String(process.pid)}`);
+  const SEGMENTS =
+    '--segments=model_with_effort,thinking,fast_mode,effort,br,repo,worktree,pr,lines,br,spend_limit,prompt_cache,exceeds_200k';
+
+  afterEach(() => {
+    if (existsSync(testCacheDir)) {
+      rmSync(testCacheDir, { recursive: true, force: true });
+    }
+  });
+
+  function runFull(args: string[], lineCount: number): string {
+    const { stdout, exitCode } = runCli(readFileSync(FULL_FIXTURE_PATH, 'utf-8'), [...args, '--disable-bg-update'], {
+      env: { CCSTATUSLINE_CACHE_DIR: testCacheDir, TZ: 'UTC' },
+    });
+    expect(exitCode).toBe(0);
+    return assertMultiLine(stdout, lineCount).join('\n');
+  }
+
+  it('should render every requested stdin segment when the official example payload is given', () => {
+    expect(runFull([SEGMENTS], 3)).toBe([
+      '🤖 Opus (high) | 💭 on | 💡 high',
+      '📚 anthropics/claude-code | 🌳 my-feature (worktree-my-feature) | 🔀 #1234 pending | ✏️ +156 -23',
+      '💳 63% [█████░░░] $314.12/$500.00 (~12am, Mar 1) | ♻️ 91% cold, 2 misses',
+    ].join('\n'));
+  });
+
+  it('should render text labels without bars when emojis and bars are disabled', () => {
+    expect(runFull([SEGMENTS, '--no-emojis', '--no-bars'], 3)).toBe([
+      'Opus (high) | thinking: on | effort: high',
+      'repo: anthropics/claude-code | wt: my-feature (worktree-my-feature) | pr: #1234 pending | lines: +156 -23',
+      'spend: 63% $314.12/$500.00 (~12am, Mar 1) | cache: 91% cold, 2 misses',
+    ].join('\n'));
+  });
+
+  it('should render session and workspace identity segments when the official example payload is given', () => {
+    const output = runFull([
+      '--segments=session_name,session_id,version,model_id,output_style,br,vim,agent,duration,api_duration,cwd,project',
+    ], 2);
+    expect(output).toBe([
+      '🏷️ my-session | 🆔 abc12345 | 🔖 2.1.90 | 🤖 claude-opus-5-5 | 🎨 default',
+      '⌨️ NORMAL | 🕵️ security-reviewer | ⏱️ 45s | 📡 2s | 📁 directory | 🏠 directory',
+    ].join('\n'));
+  });
+
+  it('should print fallback output when only absent stdin segments are requested', () => {
+    const { stdout, exitCode } = runCli('{}', ['--segments=effort,pr,spend_limit', '--disable-bg-update'], {
+      env: { CCSTATUSLINE_CACHE_DIR: testCacheDir },
+    });
+    expect(exitCode).toBe(0);
+    expect(assertSingleLine(stdout)).toBe('🤖 ? | ⏳ Loading...');
+  });
+});

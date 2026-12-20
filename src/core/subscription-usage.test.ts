@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   buildSubscriptionUsageSegment,
   buildSubscriptionUsageAllSegment,
+  buildSpendLimitSegment,
   EMOJI_SUB_5HR,
   EMOJI_SUB_7DAY,
 } from './subscription-usage.js';
@@ -176,5 +177,52 @@ describe('buildSubscriptionUsageAllSegment', () => {
       const result = buildSubscriptionUsageSegment(input, WITH_ALL);
       expect(result).toMatch(/\(~\d+/);
     });
+  });
+});
+
+describe('buildSpendLimitSegment', () => {
+  function spendInput(spend: Record<string, unknown>): ClaudeCodeInput {
+    return { rate_limits: { spend_limit: spend } } as ClaudeCodeInput;
+  }
+
+  it('should render percent, bar, dollars, and reset date when all fields are present', () => {
+    const input = spendInput({ used_percentage: 62.8, resets_at: EPOCH_7D, used_usd: 314.12, limit_usd: 500 });
+    const result = buildSpendLimitSegment(input, WITH_ALL);
+    expect(result).toMatch(/^💳 63% \[[\u2588\u2591]{8}\] \$314\.12\/\$500\.00 \(~\d.*, [A-Z][a-z]{2} \d+\)$/);
+  });
+
+  it('should use text prefix and omit bar when emojis and bars are disabled', () => {
+    const input = spendInput({ used_percentage: 10, resets_at: EPOCH_7D });
+    const result = buildSpendLimitSegment(input, NO_EMOJIS);
+    expect(result).toMatch(/^spend: 10% \(~/);
+  });
+
+  it('should omit dollar amounts when either amount is absent', () => {
+    const input = spendInput({ used_percentage: 10, resets_at: EPOCH_7D, used_usd: 5 });
+    expect(buildSpendLimitSegment(input, WITH_ALL)).not.toContain('$');
+  });
+
+  it('should show percent above 100 when the limit is exceeded', () => {
+    const input = spendInput({ used_percentage: 112.4, resets_at: EPOCH_7D });
+    const result = buildSpendLimitSegment(input, WITH_ALL);
+    expect(result).toContain('112%');
+    expect(result).toContain('[████████]');
+  });
+
+  it('should render reset time without date when period is daily', () => {
+    const input = spendInput({ used_percentage: 10, resets_at: EPOCH_7D, period: 'daily' });
+    const result = buildSpendLimitSegment(input, NO_EMOJIS);
+    expect(result).toMatch(/^spend: 10% \(~\d+(:\d{2})?[ap]m\)$/);
+  });
+
+  it('should render without reset time when resets_at is invalid', () => {
+    const input = spendInput({ used_percentage: 50, resets_at: 'soon' });
+    expect(buildSpendLimitSegment(input, NO_EMOJIS)).toBe('spend: 50%');
+  });
+
+  it('should return empty string when spend_limit is absent or percent is invalid', () => {
+    expect(buildSpendLimitSegment({}, WITH_ALL)).toBe('');
+    expect(buildSpendLimitSegment({ rate_limits: { spend_limit: null } }, WITH_ALL)).toBe('');
+    expect(buildSpendLimitSegment(spendInput({ used_percentage: 'x', resets_at: EPOCH_7D }), WITH_ALL)).toBe('');
   });
 });
